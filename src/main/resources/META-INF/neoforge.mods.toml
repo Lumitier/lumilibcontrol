@@ -1,0 +1,35 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "Apache-2.0"
+issueTrackerURL = "https://github.com/Lumitier/lumilibcontrol/issues"
+
+[[mods]]
+modId = "lumilibcontrol"
+version = "${version}"
+displayName = "LumiLibControl"
+displayURL = "https://modrinth.com/mod/lumilibcontrol"
+logoFile = "assets/lumilibcontrol/icon.png"
+authors = "Lumitier"
+description = "Admin menu for LumiLibControlPlugin: switch Lumitier's mods on or off for everyone on your server, right from the LumiLib hub."
+
+[[dependencies.lumilibcontrol]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.11,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.lumilibcontrol]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.11,1.21.12)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.lumilibcontrol]]
+modId = "lumilib"
+type = "required"
+versionRange = "[2.3.0,)"
+ordering = "NONE"
+side = "CLIENT"
+

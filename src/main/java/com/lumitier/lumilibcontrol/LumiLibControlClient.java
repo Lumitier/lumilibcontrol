@@ -4,16 +4,11 @@ import com.lumitier.lumilib.api.LumiCatalog;
 import com.lumitier.lumilib.api.LumiLibApi;
 import com.lumitier.lumilib.api.LumiMod;
 import com.lumitier.lumilib.api.SettingsPage;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,59 +27,59 @@ import java.util.Map;
  * springt erst um, wenn die Antwort da ist. Sonst stuende ein Schalter auf
  * "aus", den der Server abgelehnt hat.
  */
-public final class LumiLibControlClient implements ClientModInitializer {
+@net.neoforged.fml.common.Mod(value = "lumilibcontrol", dist = net.neoforged.api.distmarker.Dist.CLIENT)
+public final class LumiLibControlClient {
 
 	public static final String MOD_ID = "lumilibcontrol";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
 	/** Muss mit SET_CHANNEL im Plugin uebereinstimmen. */
-	public static final Identifier SET_CHANNEL = Identifier.of("lumilib", "control_set");
+	public static final Identifier SET_CHANNEL = Identifier.fromNamespaceAndPath("lumilib", "control_set");
 
 	/** Fassung des Formats, wie im Plugin. */
 	private static final int PROTOCOL = 1;
 	private static final int MAX_ID = 64;
 
 	/** Bitte an den Server, eine Mod zu erlauben oder abzuschalten. */
-	public record SetPayload(String modId, boolean allow) implements CustomPayload {
+	public record SetPayload(String modId, boolean allow) implements CustomPacketPayload {
 
-		public static final CustomPayload.Id<SetPayload> ID = new CustomPayload.Id<>(SET_CHANNEL);
+		public static final CustomPacketPayload.Type<SetPayload> ID = new CustomPacketPayload.Type<>(SET_CHANNEL);
 
-		public static final PacketCodec<PacketByteBuf, SetPayload> CODEC =
-			CustomPayload.codecOf(SetPayload::write, SetPayload::read);
+		public static final StreamCodec<FriendlyByteBuf, SetPayload> CODEC =
+			CustomPacketPayload.codec(SetPayload::write, SetPayload::read);
 
 		@Override
-		public CustomPayload.Id<? extends CustomPayload> getId() {
+		public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
 			return ID;
 		}
 
-		private void write(PacketByteBuf buf) {
+		private void write(FriendlyByteBuf buf) {
 			buf.writeVarInt(PROTOCOL);
-			buf.writeString(this.modId, MAX_ID);
+			buf.writeUtf(this.modId, MAX_ID);
 			buf.writeBoolean(this.allow);
 		}
 
 		/** Nur der Vollstaendigkeit halber - der Client empfaengt das nie. */
-		private static SetPayload read(PacketByteBuf buf) {
+		private static SetPayload read(FriendlyByteBuf buf) {
 			buf.readVarInt();
-			return new SetPayload(buf.readString(MAX_ID), buf.readBoolean());
+			return new SetPayload(buf.readUtf(MAX_ID), buf.readBoolean());
 		}
 	}
 
-	@Override
-	public void onInitializeClient() {
-		PayloadTypeRegistry.playC2S().register(SetPayload.ID, SetPayload.CODEC);
+	public LumiLibControlClient(net.neoforged.bus.api.IEventBus modBus, net.neoforged.fml.ModContainer container) {
+		// Nur senden, nie empfangen. optional(): Der Server (Paper-Plugin)
+		// muss den Kanal nicht kennen, die Verbindung klappt trotzdem.
+		modBus.addListener((net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) ->
+			event.registrar("1").optional().playToServer(SetPayload.ID, SetPayload.CODEC, (payload, ctx) -> {}));
 
-		ModContainer container = FabricLoader.getInstance().getModContainer(MOD_ID).orElse(null);
-		String version = container == null ? ""
-			: container.getMetadata().getVersion().getFriendlyString();
-		String summary = container == null ? ""
-			: container.getMetadata().getDescription();
+				String version = com.lumitier.lumilib.Platform.version(MOD_ID).orElse("");
+		String summary = com.lumitier.lumilib.Platform.description(MOD_ID).orElse("");
 
 		LumiLibApi.register(new LumiMod(
 			MOD_ID,
-			Text.literal("LumiLibControl"),
+			Component.literal("LumiLibControl"),
 			version,
-			Text.literal(summary),
+			Component.literal(summary),
 			// Icon liest LumiLib aus dem Jar.
 			null,
 			// Kein eigener Bildschirm - alles steht im Hub.
@@ -121,8 +116,8 @@ public final class LumiLibControlClient implements ClientModInitializer {
 			for (Map.Entry<String, Boolean> e : rules.entrySet()) {
 				boolean on = e.getValue();
 				b.row(new SettingsPage.Note(
-					Text.literal(name(e.getKey())),
-					Text.translatable(on ? "lumilibcontrol.state.allowed" : "lumilibcontrol.state.disabled"),
+					Component.literal(name(e.getKey())),
+					Component.translatable(on ? "lumilibcontrol.state.allowed" : "lumilibcontrol.state.disabled"),
 					!on));
 			}
 			return b.build();
@@ -132,7 +127,7 @@ public final class LumiLibControlClient implements ClientModInitializer {
 		b.section("mods");
 		for (String id : rules.keySet()) {
 			b.row(new SettingsPage.Toggle(
-				Text.literal(name(id)),
+				Component.literal(name(id)),
 				null,
 				// Immer der Stand des Servers - siehe Klassenkommentar.
 				() -> LumiLibApi.serverRules().getOrDefault(id, true),
@@ -144,7 +139,7 @@ public final class LumiLibControlClient implements ClientModInitializer {
 
 	private static void send(String modId, boolean allow) {
 		try {
-			ClientPlayNetworking.send(new SetPayload(modId, allow));
+			net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new SetPayload(modId, allow));
 		} catch (IllegalStateException e) {
 			// Gerade nicht verbunden - dann gibt es auch nichts zu aendern.
 			LOGGER.debug("[LumiLibControl] Not connected, change not sent.");
