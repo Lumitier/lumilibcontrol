@@ -32,7 +32,7 @@ dependencies {
 	// transitive = false: LumiLibs eigene Abhaengigkeiten (YACL, Mod Menu,
 	// Quilt-Parser) braucht diese Mod nicht - und ohne den Schalter wuerde
 	// Gradle sie suchen, auf Servern, die hier gar nicht eingetragen sind.
-	modImplementation("com.lumitier.lumilib:lumilib:1.5.4") {
+	modImplementation("com.lumitier.lumilib:lumilib:2.3.0") {
 		transitive = false
 	}
 }
@@ -61,3 +61,5 @@ jar {
 		rename { "${it}_${project.archives_base_name}" }
 	}
 }
+
+tasks.withType(JavaCompile).configureEach { options.compilerArgs += ["-Xmaxerrs", "5000"] }
