@@ -31,7 +31,7 @@ dependencies {
 	// transitive = false: LumiLibs eigene Abhaengigkeiten (YACL, Mod Menu,
 	// Quilt-Parser) braucht diese Mod nicht - und ohne den Schalter wuerde
 	// Gradle sie suchen, auf Servern, die hier gar nicht eingetragen sind.
-	implementation("com.lumitier.lumilib:lumilib:2.3.0") {
+	implementation("com.lumitier.lumilib:lumilib:2.4.0-beta.1") {
 		transitive = false
 	}
 }
